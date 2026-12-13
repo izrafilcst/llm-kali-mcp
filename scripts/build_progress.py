@@ -60,6 +60,8 @@ class Progress:
         self.total = 0.0
         self.fetched = 0.0
         self.t0 = 0.0
+        self.first_get = None  # log time of the first "Get:" after "Need to get"
+        self.last_ts = 0.0
         self.samples = collections.deque()
         self.speed = 0.0
         self.pkgs_total = 0
@@ -78,6 +80,7 @@ class Progress:
             if not m:
                 return
             step, ts, text = m.group(1), float(m.group(2)), m.group(3)
+            self.last_ts = ts
             if step != self.step_id:
                 self.step_id = step
                 self.step_started = time.monotonic()
@@ -88,12 +91,15 @@ class Progress:
             n = NEED.search(text)
             if n:
                 self.phase, self.total, self.fetched, self.t0 = "download", to_bytes(*n.groups()), 0.0, ts
+                self.first_get = None
                 self.samples.clear()
                 self.samples.append((ts, 0.0))
                 return
             if self.phase == "download":
                 g = GET.match(text)
                 if g:
+                    if self.first_get is None:
+                        self.first_get = ts
                     self.fetched += to_bytes(*g.groups())
                     self.samples.append((ts, self.fetched))
                     while len(self.samples) > 2 and ts - self.samples[0][0] > WINDOW:
@@ -126,10 +132,13 @@ class Progress:
         cols = shutil.get_terminal_size((100, 20)).columns
         if self.phase == "download" and self.total:
             frac = self.fetched / self.total
-            eta = (self.total - self.fetched) / self.speed if self.speed > 0 else 0
-            tail = f" {frac * 100:3.0f}%  {human(self.fetched)} / {human(self.total)}  {human(self.speed)}/s"
-            if self.speed > 0:
-                tail += f"  ETA {clock(eta)}"
+            # ETA uses the average since the first download, which does not collapse while one
+            # large package is in flight (no "Get:" line arrives then); the speed shown is that average too.
+            span = self.last_ts - self.first_get if self.first_get is not None else 0
+            average = self.fetched / span if span > 0 else 0
+            tail = f" {frac * 100:3.0f}%  {human(self.fetched)} / {human(self.total)}  {human(average)}/s"
+            if average > 0:
+                tail += f"  ETA {clock((self.total - self.fetched) / average)}"
             width = max(10, min(40, cols - len(tail) - 14))
             return f"Download [{self.bar(frac, width)}]{tail}", int(frac * 10), "download"
         if self.phase == "install" and self.pkgs_total:

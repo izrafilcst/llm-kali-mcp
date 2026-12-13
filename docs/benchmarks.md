@@ -25,9 +25,12 @@ build cache). `setup.sh` warns below 30 GB free for `headless` and 100 GB for `e
 thresholds for `core`, `default` and `large` are guesses.
 
 `apt` prints `Get:` when a download *starts*, so the live bar in `build_progress.py` is an
-approximation (the speed it shows jumped between about 2 and 130 MB/s on the `everything` log
-because of large packages such as a 307 MB editor). The summary line uses apt's own numbers.
-The bar was replayed against the real `everything` log (26,012 redraws, ending at
+approximation: bytes are counted when a package starts downloading, and speed and ETA use the
+average since the first download (a windowed speed jumped between about 2 and 130 MB/s on the
+`everything` log because of large packages such as a 307 MB editor). With the average, replaying
+that log shows 41 to 70 MB/s along the way and 43.7 MB/s at 90%, against 43.6 MB/s printed by apt
+at the end; the ETA at 60% reads 02:15. The summary line uses apt's own numbers. The bar was
+replayed against the real `everything` log (26,012 redraws in a TTY, ending at
 `download: 14.0 GB in 05:21 (apt reports 43.6 MB/s)`).
 
 ## MCP tools
