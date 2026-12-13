@@ -1,0 +1,5 @@
+# Gives the Kali container outbound internet access (attaches it to the non-internal network).
+# Loaded by scripts/setup.sh by default; omit with --isolated.
+services:
+  kali:
+    networks: [lab, edge]

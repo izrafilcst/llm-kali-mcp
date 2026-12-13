@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Kali profile for the end-to-end job
+        default: core
+        type: choice
+        options: [core, headless]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+      - name: python
+        run: python3 -m py_compile mcp/kali_lab.py mcp/kali_status.py scripts/build_progress.py scripts/mcp_probe.py
+      - name: compose files
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.yaml -f compose.egress.yaml config --quiet
+
+  e2e:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+          df -h /
+      - name: setup and doctor
+        run: ./scripts/setup.sh --yes --profile "${{ inputs.profile }}"
+      - name: doctor with run_shell enabled
+        run: ./scripts/setup.sh --yes --skip-build --enable-shell
+      - name: doctor isolated
+        run: ./scripts/setup.sh --yes --skip-build --isolated
+      - name: build log
+        if: failure()
+        run: tail -n 100 build.log || true

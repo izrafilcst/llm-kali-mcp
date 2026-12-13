@@ -1,0 +1,38 @@
+# Base stack: Kali on an internal network that only reaches the bundled Juice Shop.
+# scripts/setup.sh also loads compose.egress.yaml unless you pass --isolated.
+name: llm-kali-mcp
+
+services:
+  kali:
+    build:
+      context: .
+      args:
+        KALI_PROFILE: ${KALI_PROFILE:-headless}
+    image: llm-kali-mcp:${KALI_PROFILE:-headless}
+    command: ["sleep", "infinity"]
+    init: true
+    restart: unless-stopped
+    user: "65534:65534"
+    environment:
+      HOME: /tmp
+      TARGET_HOST: juice
+      TARGET_PORT: "3000"
+      KALI_MCP_ENABLE_SHELL: ${KALI_MCP_ENABLE_SHELL:-0}
+    networks: [lab]
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  juice:
+    image: bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09
+    restart: unless-stopped
+    ports: ["127.0.0.1:${JUICE_PORT:-3000}:3000"]
+    networks: [lab, edge]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  lab:
+    internal: true
+  edge: {}

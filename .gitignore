@@ -1,0 +1,6 @@
+# Written by scripts/setup.sh and scripts/install-rootless-docker.sh
+.llm-kali-mcp.conf
+.docker-host
+build.log
+__pycache__/
+*.pyc

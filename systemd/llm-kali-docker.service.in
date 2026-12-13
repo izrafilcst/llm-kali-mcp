@@ -1,0 +1,24 @@
+[Unit]
+Description=Dedicated rootless Docker daemon for llm-kali-mcp
+After=network-online.target
+
+[Service]
+Environment=PATH=@STATE@/bin:/usr/sbin:/usr/bin:/bin
+Environment=XDG_RUNTIME_DIR=%t/llm-kali-mcp
+RuntimeDirectory=llm-kali-mcp
+RuntimeDirectoryMode=0700
+ExecStart=@STATE@/bin/dockerd-rootless.sh --host unix://%t/llm-kali-mcp/docker.sock --data-root @STATE@/data
+ExecReload=/bin/kill -s HUP $MAINPID
+Type=notify
+NotifyAccess=all
+TimeoutSec=0
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=infinity
+LimitNPROC=infinity
+TasksMax=infinity
+Delegate=yes
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

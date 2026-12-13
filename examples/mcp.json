@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "kali-lab": {
+      "type": "stdio",
+      "command": "/usr/bin/docker",
+      "args": [
+        "compose", "--project-directory", "/path/to/llm-kali-mcp",
+        "-f", "/path/to/llm-kali-mcp/compose.yaml",
+        "exec", "-T", "kali", "/opt/mcp/bin/python", "-I", "/opt/kali_lab.py"
+      ]
+    },
+    "kali-status": {
+      "type": "stdio",
+      "command": "/usr/bin/docker",
+      "args": [
+        "compose", "--project-directory", "/path/to/llm-kali-mcp",
+        "-f", "/path/to/llm-kali-mcp/compose.yaml",
+        "exec", "-T", "kali", "/opt/mcp/bin/python", "-I", "/opt/kali_status.py"
+      ]
+    }
+  }
+}
