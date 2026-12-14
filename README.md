@@ -32,7 +32,7 @@ npx llm-kali-mcp setup --everything       # every Kali tool: ~14 GB download, 63
 npx llm-kali-mcp install --client cursor  # register the MCP servers in a client (see below)
 ```
 
-No registry access? `npx github:izrafilcst/llm-kali-mcp setup` runs the same thing from GitHub, and
+The package is on npm: https://www.npmjs.com/package/llm-kali-mcp. No registry access? `npx github:izrafilcst/llm-kali-mcp setup` runs the same thing from GitHub, and
 `git clone` + `./scripts/setup.sh` works without Node at all.
 
 `setup` copies the lab to `~/.local/share/llm-kali-mcp/lab`, checks free disk space, builds the images
@@ -202,8 +202,7 @@ restart and daemon restart, `install`/`remove` against temporary directories, `h
 builds, rootless install and uninstall, 210 + 3 Node tests and 25 Python tests.
 
 Not tested: any MCP client running against this installer; profiles `default` and `large`; non-amd64; macOS
-and Windows (the scripts need bash and Docker; Windows needs WSL); rootful Docker; the npm registry package
-(not yet published); reaching your LAN from the container (see [docs/security.md](docs/security.md)).
+and Windows (the scripts need bash and Docker; Windows needs WSL); rootful Docker; reaching your LAN from the container (see [docs/security.md](docs/security.md)).
 
 ## License
 
