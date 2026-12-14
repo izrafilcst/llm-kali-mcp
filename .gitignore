@@ -5,3 +5,13 @@ build.log
 __pycache__/
 *.pyc
 config/scope.conf
+
+# Client configs written by `install --scope project` when run inside a clone
+.vscode/
+.cursor/
+.gemini/
+.codex/
+.omp/
+.continue/
+.mcp.json
+opencode.json
