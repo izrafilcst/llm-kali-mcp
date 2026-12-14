@@ -106,13 +106,29 @@ npx llm-kali-mcp config                           # the generic {"mcpServers": .
 
 `install` merges into the client's existing file: it keeps your other servers and settings, writes a
 `<file>.bak-<time>` backup first, is idempotent, and when a file cannot be edited safely (comments in a
-JSON file, TOML it does not understand) it writes nothing and prints what to paste. **None of these
-clients was run against this installer**; the paths and formats come from their documentation and are
-covered by unit tests only. Per-client sources and caveats: [docs/clients.md](docs/clients.md).
+JSON file, TOML it does not understand) it writes nothing and prints what to paste. **Only Codex CLI was run against this installer** (see below); the other clients' paths and formats come from their
+documentation and are covered by unit tests only. Per-client sources and caveats: [docs/clients.md](docs/clients.md).
 
 What the agent gets: tools that take a target (URL, host or network), `read_path` to browse files inside the
 container, `scope_info`, and `run_shell` only if you asked for it. Reference with sample outputs:
 [docs/tools.md](docs/tools.md).
+
+### Example: Codex CLI
+
+```bash
+npx llm-kali-mcp setup --isolated         # with `allow example.com` in config/scope.conf
+npx llm-kali-mcp install --client codex-cli --yes
+codex mcp list                            # kali-lab and kali-status appear
+codex exec --skip-git-repo-check \
+  -c 'mcp_servers.kali-lab.default_tools_approval_mode="approve"' \
+  "Use the kali-lab server: scope_info, then target_status of https://example.com/ and https://example.org/"
+```
+
+Result: `scope_info` reports `mode: scoped`, `example.com` returns `HTTP/2 200`, and `example.org` returns
+`refused (out of scope)`. Without the `default_tools_approval_mode` override, `codex exec` blocks every MCP call
+("requires approval, but approval policy is never"); in interactive Codex you approve each call, or you can set
+`default_tools_approval_mode` for the server in `config.toml` yourself. The installer does not set it: that is a
+trust decision, and these tools run scans.
 
 ## Verify
 
@@ -198,10 +214,10 @@ test/                                           node --test (clients, package co
 Tested (Debian 13, kernel 6.12, rootless Docker 29.10.2, amd64): `setup` in open and `--isolated` modes with
 the `core` profile through the CLI, `npx` from a packed tarball, `doctor` (20 checks open, 28 scoped), scope
 enforcement from inside the container (name, IPv4, IPv6, DNS bypass, `deny`, reload, invalid file), gateway
-restart and daemon restart, `install`/`remove` against temporary directories, `headless` and `everything`
+restart and daemon restart, `install`/`remove` against temporary directories, `install --client codex-cli` into a real Codex CLI 0.177.1 that then called the MCP tools (see below), `headless` and `everything`
 builds, rootless install and uninstall, 210 + 3 Node tests and 25 Python tests.
 
-Not tested: any MCP client running against this installer; profiles `default` and `large`; non-amd64; macOS
+Not tested: MCP clients other than Codex CLI running against this installer; profiles `default` and `large`; non-amd64; macOS
 and Windows (the scripts need bash and Docker; Windows needs WSL); rootful Docker; reaching your LAN from the container (see [docs/security.md](docs/security.md)).
 
 ## License
