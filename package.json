@@ -1,6 +1,6 @@
 {
   "name": "llm-kali-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Kali Linux container for LLM agents over MCP, with an egress scope file; installs into Claude Code, Cursor, VS Code, Codex, Gemini CLI, oh-my-pi and more",
   "keywords": [
     "mcp",
