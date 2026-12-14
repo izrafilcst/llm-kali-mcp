@@ -1,0 +1,57 @@
+{
+  "name": "llm-kali-mcp",
+  "version": "0.2.0",
+  "description": "Kali Linux container for LLM agents over MCP, with an egress scope file; installs into Claude Code, Cursor, VS Code, Codex, Gemini CLI, oh-my-pi and more",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "kali-linux",
+    "kali",
+    "security",
+    "pentest",
+    "llm",
+    "agent",
+    "docker"
+  ],
+  "license": "MIT",
+  "author": "izrafilcst",
+  "homepage": "https://github.com/izrafilcst/llm-kali-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/izrafilcst/llm-kali-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/izrafilcst/llm-kali-mcp/issues"
+  },
+  "bin": {
+    "llm-kali-mcp": "bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "Dockerfile",
+    "compose.yaml",
+    ".dockerignore",
+    "gateway/",
+    "mcp/",
+    "scripts/",
+    "systemd/",
+    "config/scope.example.conf",
+    "docs/",
+    "examples/",
+    "LICENSE",
+    "README.md",
+    "!**/__pycache__"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "linux",
+    "darwin"
+  ],
+  "scripts": {
+    "test": "node --test test/ && python3 -m unittest discover -s test/python",
+    "prepublishOnly": "node --test test/pack.test.js"
+  }
+}

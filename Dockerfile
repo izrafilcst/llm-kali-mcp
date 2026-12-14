@@ -25,4 +25,4 @@ RUN python3 -m venv /opt/mcp \
 # would fail at exec with EPERM. Without them, nmap -sT works.
 RUN getcap -r /usr 2>/dev/null | cut -d' ' -f1 | xargs -r -n1 setcap -r
 
-COPY mcp/kali_lab.py mcp/kali_status.py /opt/
+COPY mcp/kali_lab.py mcp/kali_status.py mcp/scope.py /opt/

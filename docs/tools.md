@@ -6,85 +6,93 @@ Two MCP servers run **inside** the Kali container. The client starts each one wi
 
 | Server | Script | What it offers |
 | --- | --- | --- |
-| `kali-lab` | `/opt/kali_lab.py` | 10 tools, fixed to one target, plus `run_shell` when enabled |
+| `kali-lab` | `/opt/kali_lab.py` | 10 tools that take a target, `scope_info`, `read_path`, and `run_shell` when enabled |
 | `kali-status` | `/opt/kali_status.py` | 1 resource: `kali://local/os-release` |
 
-The "fixed" tools only ever address `http://$TARGET_HOST:$TARGET_PORT` (`juice:3000` by default,
-set in `compose.yaml`). They take a path, a port list or a wordlist, never a host.
+In **scoped** mode (`setup --isolated`) every tool that takes a target checks it against
+[`config/scope.conf`](scope.md) first and answers `refused (out of scope): ...` instead of running. In **open**
+mode nothing is checked. `scope_info` tells the agent which mode it is in and lists the rules.
 
-All outputs start with `exit=<code>`; `exit=timeout` means the process group was killed. ANSI
-colors are stripped and output is truncated to 12,000 characters (60,000 for `run_shell`).
+All outputs start with `exit=<code>`; `exit=timeout` means the process group was killed. ANSI colors are
+stripped and output is truncated to 12,000 characters (60,000 for `run_shell`).
 
-## Fixed tools
+## Tools that take a target
 
 | Tool | Arguments | What it runs | Time cap |
 | --- | --- | --- | --- |
-| `target_status` | none | `curl -D -` on `/` (status line and headers) | 15 s |
-| `http_request` | `path`, `method`, `headers[]`, `data`, `cookie` | `curl -i --path-as-is` | 30 s |
-| `raw_http` | `request` (≤ 4096 bytes, no NUL) | literal request over `nc` | 12 s |
-| `nmap_scan` | `ports` (`"3000"`, `"80,443"`, `"1-1024"`) | `nmap -sT -Pn` | 90 s |
-| `nikto_scan` | none | `nikto -maxtime 90s` | 130 s |
-| `whatweb_scan` | none | `whatweb -a 3` | 60 s |
-| `dir_fuzz` | `wordlist`, `extensions`, `match_codes`, `filter_size` | `ffuf -ac` on `/FUZZ` | 240 s |
-| `sqlmap_scan` | `path`, `data`, `parameter`, `level` 1-5, `risk` 1-3 | `sqlmap --batch` | 300 s |
-| `decode_jwt` | `token` | decodes header and payload, **does not verify** the signature | instant |
-| `toolkit_versions` | none | version line of curl, nmap, nikto, sqlmap, ffuf, whatweb | 20 s each |
+| `target_status` | `url` | `curl -D -`: status line and headers | 15 s |
+| `http_request` | `url`, `method`, `headers[]`, `data`, `cookie` | `curl -i --path-as-is` | 30 s |
+| `raw_http` | `host`, `port`, `request` (≤ 4096 bytes, no NUL) | literal request over `nc` | 12 s |
+| `nmap_scan` | `target` (host, IP or network), `ports` (`"80,443"`, `"1-1024"`) | `nmap -sT -Pn` | 90 s |
+| `nikto_scan` | `url` | `nikto -maxtime 90s` | 130 s |
+| `whatweb_scan` | `url` | `whatweb -a 3` | 60 s |
+| `dir_fuzz` | `url`, `wordlist`, `extensions`, `match_codes`, `filter_size` | `ffuf -ac` on `<url>/FUZZ` | 240 s |
+| `sqlmap_scan` | `url` (with query string), `data`, `parameter`, `level` 1-5, `risk` 1-3 | `sqlmap --batch` | 300 s |
 
-Other tools:
+URLs must be full `http://` or `https://` URLs with no whitespace and must not start with `-`; hosts must not
+start with `-` (so a value cannot be read as a tool option).
+
+## Other tools
 
 | Tool | Arguments | Notes |
 | --- | --- | --- |
+| `scope_info` | none | `mode: open` or `mode: scoped` plus the rules of the scope file |
+| `decode_jwt` | `token` | decodes header and payload, **does not verify** the signature |
+| `toolkit_versions` | none | version line of curl, nmap, nikto, sqlmap, ffuf, whatweb |
 | `read_path` | `path`, `offset`, `limit` | Always on. Lists a directory or reads a file anywhere in the container (for example `/usr/share/wordlists`, `/usr/share/nmap/scripts`). Files are paged: the header says the next offset. |
-| `run_shell` | `command`, `timeout` (max 900 s) | **Only when the stack starts with `KALI_MCP_ENABLE_SHELL=1`** (`setup.sh --enable-shell`). Runs `bash -c`, so any installed tool works. |
+| `run_shell` | `command`, `timeout` (max 900 s) | **Only when the stack starts with `KALI_MCP_ENABLE_SHELL=1`** (`setup --enable-shell`). Runs `bash -c`, so any installed tool works. The per-target checks above do **not** apply to what you type here; in scoped mode the gateway still blocks everything outside the scope file. |
 
-All tools except `decode_jwt` and `read_path` are `async`: a long scan does not block other
-calls. On timeout or when the client cancels, the whole process group is killed.
+All tools except `decode_jwt`, `scope_info` and `read_path` are `async`: a long scan does not block other calls.
+On timeout or when the client cancels, the whole process group is killed.
 
 ## Example calls and outputs
 
-These were captured against the bundled Juice Shop (`juice:3000`). Times and counts are from one
-machine; see [benchmarks.md](benchmarks.md).
+Captured against `example.com` (an IANA-reserved name that exists for documentation) with the scope file
+`allow example.com`, on one machine. I did not run `dir_fuzz` or `sqlmap_scan` against it, so there is no sample
+for those. Times and counts: [benchmarks.md](benchmarks.md).
 
-`target_status`:
+`scope_info`:
+
+```text
+mode: scoped (file /etc/llm-kali-mcp/scope.conf); exclusions win over allow rules; names and IPs outside the allow rules are unreachable
+line 1: allow example.com
+```
+
+`target_status` with `{"url": "https://example.com/"}` (first lines):
+
+```text
+exit=0
+HTTP/2 200
+date: Sun, 13 Dec 2026 22:24:22 GMT
+content-type: text/html; charset=utf-8
+```
+
+`nmap_scan` with `{"target": "example.com", "ports": "443"}`:
+
+```text
+exit=0
+Starting Nmap 7.991 ( https://nmap.org ) at 2026-12-13 22:24 +0000
+Nmap scan report for example.com (172.66.147.243)
+Host is up (0.026s latency).
+Other addresses for example.com (not scanned): 104.20.23.154 2606:4700:10::ac42:93f3 2606:4700:10::6814:179a
+
+PORT    STATE SERVICE
+443/tcp open  https
+```
+
+Out of scope, in scoped mode:
+
+```text
+refused (out of scope): example.org port 443 is not in scope
+refused (out of scope): network 10.0.0.0/8 is not fully inside an allowed network
+```
+
+`raw_http` with `{"host": "example.com", "port": 80, "request": "HEAD / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n"}` (first lines):
 
 ```text
 exit=0
 HTTP/1.1 200 OK
-Access-Control-Allow-Origin: *
-X-Content-Type-Options: nosniff
-X-Frame-Options: SAMEORIGIN
-Permissions-Policy: payment=(self)
-X-Recruiting: /#/jobs
-Accept-Ranges: bytes
-```
-
-`nmap_scan` with `{"ports": "3000"}`:
-
-```text
-exit=0
-Starting Nmap 7.991 ( https://nmap.org ) at 2026-12-13 18:27 +0000
-Nmap scan report for juice (172.20.0.3)
-Host is up (0.000013s latency).
-
-PORT     STATE SERVICE
-3000/tcp open  ppp
-
-Nmap done: 1 IP address (1 host up) scanned in 0.52 seconds
-```
-
-`dir_fuzz` with no arguments (the `-ac` filter drops the single-page-app catch-all, so only
-distinct paths are listed; the real output has 16 entries, the first ones shown here):
-
-```text
-exit=0
-api
-apis
-assets
-ftp
-media
-profile
-promotion
-...
+Date: Sun, 13 Dec 2026 22:24:25 GMT
 ```
 
 `decode_jwt` with `{"token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0ZSJ9.x"}`:
@@ -92,15 +100,6 @@ promotion
 ```text
 header: {"alg": "RS256"}
 payload: {"sub": "teste"}
-```
-
-`raw_http` with `{"request": "GET /rest/admin/application-version HTTP/1.1\r\nHost: juice\r\nConnection: close\r\n\r\n"}`:
-
-```text
-exit=0
-HTTP/1.1 200 OK
-Access-Control-Allow-Origin: *
-...
 ```
 
 `read_path` with `{"path": "/usr/share/nmap/scripts"}` (first lines):
@@ -140,10 +139,12 @@ stderr: timed out after 2s
 
 ## Limits to know
 
-- The container user is `65534` with every capability dropped and a read-only root. Only `/tmp`
-  (256 MB tmpfs, wiped on every container recreate) is writable. Scans that need raw sockets
-  (`nmap -sS`, `-O`) do not work; the MCP uses `-sT`.
+- The container user is `65534` with every capability dropped and a read-only root. Only `/tmp` (256 MB tmpfs,
+  wiped on every container recreate) is writable. Scans that need raw sockets (`nmap -sS`, `-O`) do not work;
+  the MCP uses `-sT`.
 - `nikto` and `sqlmap` results are tool output, not findings.
 - The `sqlmap` tool writes under `/tmp/sqlmap`.
-- The 900 s ceiling of `run_shell` is a server-side cap. A single call of 200 s was verified
-  through an MCP client; longer calls depend on your client's own tool-call timeout.
+- The 900 s ceiling of `run_shell` is a server-side cap. A single call of 200 s was verified through an MCP
+  client; longer calls depend on your client's own tool-call timeout.
+- `nmap` prints the other addresses of a name it does not scan; in scoped mode those are still reachable if
+  the name is in scope (see [scope.md](scope.md)).

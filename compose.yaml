@@ -1,8 +1,35 @@
-# Base stack: Kali on an internal network that only reaches the bundled Juice Shop.
-# scripts/setup.sh also loads compose.egress.yaml unless you pass --isolated.
+# Two containers sharing one network namespace:
+#   gateway  owns the firewall (nftables) and a filtering DNS forwarder; has CAP_NET_ADMIN.
+#   kali     joins the gateway's namespace; unprivileged, so it cannot change those rules.
+# SCOPE_MODE=open forwards everything; SCOPE_MODE=scoped allows only what config/scope.conf lists.
 name: llm-kali-mcp
 
+x-scope-env: &scope-env
+  SCOPE_MODE: ${SCOPE_MODE:-open}
+  SCOPE_FILE: /etc/llm-kali-mcp/scope.conf
+
 services:
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    image: llm-kali-mcp-gateway:local
+    restart: unless-stopped
+    environment: *scope-env
+    volumes:
+      - ${CONFIG_DIR:-./config}:/etc/llm-kali-mcp:ro
+    tmpfs: ["/run"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
   kali:
     build:
       context: .
@@ -13,26 +40,22 @@ services:
     init: true
     restart: unless-stopped
     user: "65534:65534"
+    network_mode: "service:gateway"
+    depends_on:
+      gateway:
+        condition: service_healthy
+        restart: true
     environment:
+      <<: *scope-env
       HOME: /tmp
-      TARGET_HOST: juice
-      TARGET_PORT: "3000"
       KALI_MCP_ENABLE_SHELL: ${KALI_MCP_ENABLE_SHELL:-0}
-    networks: [lab]
+    volumes:
+      - ${CONFIG_DIR:-./config}:/etc/llm-kali-mcp:ro
+      - ./gateway/resolv.conf:/etc/resolv.conf:ro
     tmpfs: ["/tmp:size=256m,mode=1777"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
-  juice:
-    image: bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09
-    restart: unless-stopped
-    ports: ["127.0.0.1:${JUICE_PORT:-3000}:3000"]
-    networks: [lab, edge]
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-
 networks:
-  lab:
-    internal: true
   edge: {}

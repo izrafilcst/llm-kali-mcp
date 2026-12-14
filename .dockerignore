@@ -2,3 +2,6 @@
 !Dockerfile
 !mcp/kali_lab.py
 !mcp/kali_status.py
+!mcp/scope.py
+!gateway/gateway.py
+!gateway/lockdown.nft

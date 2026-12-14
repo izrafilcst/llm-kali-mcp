@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install a dedicated rootless Docker daemon for this lab, as a systemd --user service.
-# Everything lives under $LLM_KALI_MCP_HOME (default ~/.local/share/llm-kali-mcp); the system
+# Everything lives under $LLM_KALI_MCP_HOME (default ~/.local/share/llm-kali-mcp/docker); the system
 # Docker, if any, is not touched. Needs a Docker CLI with the compose plugin on the host.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
@@ -12,7 +12,7 @@ SHA_DOCKER=6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9
 SHA_EXTRAS=6d5c1ca19b94d47a7fe07af0156fb1a228728880d2a45baaa013afa39bf2d200
 BASE_URL=https://download.docker.com/linux/static/stable/x86_64
 
-STATE=${LLM_KALI_MCP_HOME:-$HOME/.local/share/llm-kali-mcp}
+STATE=${LLM_KALI_MCP_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/llm-kali-mcp/docker}
 UNIT_NAME=llm-kali-docker.service
 UNIT_DIR=$HOME/.config/systemd/user
 

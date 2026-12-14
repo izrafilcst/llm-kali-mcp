@@ -21,26 +21,21 @@ load_docker_host() {
 load_settings() {
   KALI_PROFILE=headless
   KALI_MCP_ENABLE_SHELL=0
-  JUICE_PORT=3000
-  EGRESS=1
+  SCOPE_MODE=open                      # open | scoped
+  CONFIG_DIR="$ROOT/config"            # holds scope.conf; mounted read-only into both containers
   if [ -f "$SETTINGS_FILE" ]; then
     # shellcheck disable=SC1090
     . "$SETTINGS_FILE"
   fi
-  if [ "$EGRESS" = 1 ]; then
-    COMPOSE_FILE="$ROOT/compose.yaml:$ROOT/compose.egress.yaml"
-  else
-    COMPOSE_FILE="$ROOT/compose.yaml"
-  fi
-  export KALI_PROFILE KALI_MCP_ENABLE_SHELL JUICE_PORT EGRESS COMPOSE_FILE
+  export KALI_PROFILE KALI_MCP_ENABLE_SHELL SCOPE_MODE CONFIG_DIR
 }
 
 save_settings() {
   cat > "$SETTINGS_FILE" <<EOF
 KALI_PROFILE=$KALI_PROFILE
 KALI_MCP_ENABLE_SHELL=$KALI_MCP_ENABLE_SHELL
-JUICE_PORT=$JUICE_PORT
-EGRESS=$EGRESS
+SCOPE_MODE=$SCOPE_MODE
+CONFIG_DIR=$CONFIG_DIR
 EOF
 }
 
@@ -56,4 +51,13 @@ mcp_command() {
     printf '%s\n' --host "$DOCKER_HOST"
   fi
   printf '%s\n' compose --project-directory "$ROOT" -f "$ROOT/compose.yaml" exec -T kali /opt/mcp/bin/python -I "/opt/$script"
+}
+
+# The Kali container must live in the gateway's *current* network namespace. If only the
+# gateway was restarted, Kali keeps a dead namespace (no network at all) until it is recreated.
+kali_attached() {
+  local a b
+  a=$(dc exec -T gateway readlink /proc/self/ns/net 2>/dev/null) || return 1
+  b=$(dc exec -T kali readlink /proc/self/ns/net 2>/dev/null) || return 1
+  [ -n "$a" ] && [ "$a" = "$b" ]
 }

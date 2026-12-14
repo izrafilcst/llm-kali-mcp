@@ -9,9 +9,10 @@ usage() {
 Usage: scripts/uninstall.sh [--purge-image] [--purge-rootless] [--yes]
 
   (default)         docker compose down -v: removes the containers, network and volumes
-  --purge-image     also removes the built Kali image
+                    (config/scope.conf is yours and is kept)
+  --purge-image     also removes the built Kali and gateway images
   --purge-rootless  also stops/disables the dedicated rootless daemon and deletes its files
-                    ($LLM_KALI_MCP_HOME, default ~/.local/share/llm-kali-mcp) including every image
+                    ($LLM_KALI_MCP_HOME, default ~/.local/share/llm-kali-mcp/docker) including every image
   --yes             do not ask for confirmation
 EOF
 }
@@ -38,15 +39,15 @@ if docker info >/dev/null 2>&1; then
   log "removing containers, network and volumes"
   dc down -v --remove-orphans
   if [ "$IMAGE" = 1 ]; then
-    log "removing the image llm-kali-mcp:$KALI_PROFILE"
-    docker rmi "llm-kali-mcp:$KALI_PROFILE" || true
+    log "removing the images llm-kali-mcp:$KALI_PROFILE and llm-kali-mcp-gateway:local"
+    docker rmi "llm-kali-mcp:$KALI_PROFILE" llm-kali-mcp-gateway:local || true
   fi
 else
   warn "Docker daemon not reachable; skipping container cleanup"
 fi
 
 if [ "$ROOTLESS" = 1 ]; then
-  STATE=${LLM_KALI_MCP_HOME:-$HOME/.local/share/llm-kali-mcp}
+  STATE=${LLM_KALI_MCP_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/llm-kali-mcp/docker}
   log "stopping the rootless daemon and deleting $STATE"
   systemctl --user disable --now llm-kali-docker.service 2>/dev/null || true
   rm -f "$HOME/.config/systemd/user/llm-kali-docker.service"

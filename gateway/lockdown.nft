@@ -1,0 +1,5 @@
+# Loaded before gateway.py starts: from the moment this network namespace exists, nothing leaves
+# it. gateway.py replaces this table with the real ruleset (or removes it in open mode).
+add table inet llmscope
+add chain inet llmscope output { type filter hook output priority 0; policy drop; }
+add rule inet llmscope output oif "lo" accept

@@ -6,40 +6,67 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Kali profile for the end-to-end job
+        description: Kali profile for the end-to-end jobs
         default: core
         type: choice
         options: [core, headless]
 
 jobs:
-  lint:
+  lint-and-unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: shellcheck
         run: shellcheck scripts/*.sh
-      - name: python
-        run: python3 -m py_compile mcp/kali_lab.py mcp/kali_status.py scripts/build_progress.py scripts/mcp_probe.py
-      - name: compose files
+      - name: python compiles
+        run: python3 -m py_compile mcp/*.py gateway/gateway.py scripts/build_progress.py scripts/mcp_probe.py
+      - name: compose file
+        run: docker compose -f compose.yaml config --quiet
+      - name: node and python tests (client configs, package contents, scope, gateway)
+        run: npm test
+      - name: nothing private in the package
         run: |
-          docker compose -f compose.yaml config --quiet
-          docker compose -f compose.yaml -f compose.egress.yaml config --quiet
+          npm pack --dry-run --json --ignore-scripts | python3 -c '
+          import json, re, sys
+          files = [f["path"] for f in json.load(sys.stdin)[0]["files"]]
+          bad = [f for f in files if re.search(r"scope\.conf$|\.docker-host|\.llm-kali-mcp\.conf|build\.log|__pycache__", f)]
+          print(len(files), "files in the package"); sys.exit(1 if bad else 0)'
 
   e2e:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [open, isolated]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
           df -h /
-      - name: setup and doctor
-        run: ./scripts/setup.sh --yes --profile "${{ inputs.profile }}"
+      - name: scope file for the isolated run
+        if: matrix.mode == 'isolated'
+        run: |
+          mkdir -p "$RUNNER_TEMP/lab/config"
+          printf 'allow example.com\n' > "$RUNNER_TEMP/lab/config/scope.conf"
+      - name: setup and doctor through the CLI
+        run: |
+          flag=""; [ "${{ matrix.mode }}" = isolated ] && flag="--isolated"
+          node bin/cli.js --lab "$RUNNER_TEMP/lab" setup --yes --profile "${{ inputs.profile }}" $flag
       - name: doctor with run_shell enabled
-        run: ./scripts/setup.sh --yes --skip-build --enable-shell
-      - name: doctor isolated
-        run: ./scripts/setup.sh --yes --skip-build --isolated
+        run: node bin/cli.js --lab "$RUNNER_TEMP/lab" setup --yes --skip-build --enable-shell
+      - name: install into a client config (temporary HOME)
+        run: |
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          node bin/cli.js --lab "$RUNNER_TEMP/lab" install --client cursor,omp,codex-cli --yes
+          test -s "$HOME/.cursor/mcp.json" && test -s "$HOME/.codex/config.toml"
       - name: build log
         if: failure()
-        run: tail -n 100 build.log || true
+        run: tail -n 100 "$RUNNER_TEMP/lab/build.log" || true
