@@ -51,7 +51,7 @@
     "darwin"
   ],
   "scripts": {
-    "test": "node --test test/ && python3 -m unittest discover -s test/python",
+    "test": "node --test test/*.test.js && python3 -m unittest discover -s test/python",
     "prepublishOnly": "node --test test/pack.test.js"
   }
 }
